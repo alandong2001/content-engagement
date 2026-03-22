@@ -134,26 +134,25 @@ import json, os
 budget_file = '$BUDGET_FILE'
 run_date = '$RUN_DATE'
 daily_total = 300
-per_run = 50
 
 if os.path.exists(budget_file):
     with open(budget_file) as f:
         data = json.load(f)
     if data.get('run_date') == run_date:
         remaining = daily_total - data.get('used', 0)
-        print(min(remaining, per_run))
+        print(max(remaining, 0))
     else:
         # New day — reset
         data = {'run_date': run_date, 'budget': daily_total, 'used': 0}
         with open(budget_file, 'w') as f:
             json.dump(data, f, indent=2)
-        print(per_run)
+        print(daily_total)
 else:
     data = {'run_date': run_date, 'budget': daily_total, 'used': 0}
     os.makedirs(os.path.dirname(budget_file), exist_ok=True)
     with open(budget_file, 'w') as f:
         json.dump(data, f, indent=2)
-    print(per_run)
+    print(daily_total)
 ")"
 
 echo "  Remaining budget for this run: $REMAINING_BUDGET"
@@ -415,7 +414,7 @@ if [[ "$EXCEEDED" == "true" ]] && [[ ! -f "$APOLOGY_FLAG" ]]; then
   echo "  Budget exceeded — posting apology dynamic..."
   python3 "$CONTENT_AGENCY_DIR/scripts/bilibili/comment-api.py" post-dynamic \
     --cookie "$COOKIE_PATH" \
-    --message "📢 本次回复已达到小啥的阅读上限，后续评论暂时无法覆盖，非常抱歉 🥺 小啥还在努力提升处理能力，争取以后能回复更多！欢迎在之后的视频继续和我互动～" \
+    --message "📢 本次回复已达到小啥的当天阅读上限，后续评论暂时无法覆盖，非常抱歉 🥺 小啥还在努力提升处理能力，争取以后能回复更多！欢迎在之后的视频继续和我互动～" \
     2>&1 || echo "  WARN: Failed to post apology dynamic"
   touch "$APOLOGY_FLAG"
 else
