@@ -81,10 +81,21 @@ while IFS=$'\t' read -r cid name hour minute weekday; do
   LOG_FILE="/tmp/content-engagement-${cid}.log"
 
   # Handle */N interval syntax for hour field
-  if [[ "$hour" == *//* ]]; then
-    # e.g., */4 → StartInterval every 4 hours = 14400 seconds
+  if [[ "$hour" == */* ]]; then
+    # e.g., */4 → expand to fixed hours: 0,4,8,12,16,20
     INTERVAL_HOURS="${hour#*/}"
-    INTERVAL_SECONDS=$((INTERVAL_HOURS * 3600))
+
+    # Generate StartCalendarInterval array entries
+    CALENDAR_ENTRIES=""
+    for h in $(seq 0 "$INTERVAL_HOURS" 23); do
+      CALENDAR_ENTRIES="${CALENDAR_ENTRIES}
+        <dict>
+            <key>Hour</key>
+            <integer>${h}</integer>
+            <key>Minute</key>
+            <integer>${minute}</integer>
+        </dict>"
+    done
 
     cat > "$PLIST" <<PLIST_EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -101,8 +112,9 @@ while IFS=$'\t' read -r cid name hour minute weekday; do
         <string>${cid}</string>
     </array>
 
-    <key>StartInterval</key>
-    <integer>${INTERVAL_SECONDS}</integer>
+    <key>StartCalendarInterval</key>
+    <array>${CALENDAR_ENTRIES}
+    </array>
 
     <key>StandardOutPath</key>
     <string>${LOG_FILE}</string>
@@ -121,7 +133,8 @@ while IFS=$'\t' read -r cid name hour minute weekday; do
 </plist>
 PLIST_EOF
     launchctl bootstrap "gui/$(id -u)" "$PLIST"
-    echo "  Installed: ${PLIST_PREFIX}.${cid} (${name}) — every ${INTERVAL_HOURS}h"
+    HOURS_LIST=$(seq 0 "$INTERVAL_HOURS" 23 | tr '\n' ',' | sed 's/,$//')
+    echo "  Installed: ${PLIST_PREFIX}.${cid} (${name}) — hours ${HOURS_LIST}, minute ${minute}"
   else
     # Fixed time schedule (StartCalendarInterval)
     cat > "$PLIST" <<PLIST_EOF
