@@ -18,6 +18,98 @@
             "command": "python3 .claude/hooks/validators/validate-coordinator.py"
           }
         ]
+      },
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run ~/Documents/personal_projects/content-agency/.claude/hooks/send_event.py --source-app content-engagement --event-type PreToolUse"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run ~/Documents/personal_projects/content-agency/.claude/hooks/send_event.py --source-app content-engagement --event-type PostToolUse"
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run ~/Documents/personal_projects/content-agency/.claude/hooks/send_event.py --source-app content-engagement --event-type Notification --summarize"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run ~/Documents/personal_projects/content-agency/.claude/hooks/send_event.py --source-app content-engagement --event-type Stop --add-chat"
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run ~/Documents/personal_projects/content-agency/.claude/hooks/send_event.py --source-app content-engagement --event-type SubagentStop"
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run ~/Documents/personal_projects/content-agency/.claude/hooks/send_event.py --source-app content-engagement --event-type SubagentStart"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run ~/Documents/personal_projects/content-agency/.claude/hooks/send_event.py --source-app content-engagement --event-type SessionStart"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run ~/Documents/personal_projects/content-agency/.claude/hooks/send_event.py --source-app content-engagement --event-type SessionEnd"
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run ~/Documents/personal_projects/content-agency/.claude/hooks/send_event.py --source-app content-engagement --event-type PostToolUseFailure"
+          }
+        ]
       }
     ]
   }

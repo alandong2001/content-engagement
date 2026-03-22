@@ -90,6 +90,16 @@ if [[ -f "$PRODUCTION_LOCK" ]]; then
   fi
 fi
 
+# ── Skip if weekly iteration is running (shared feedback state) ──────────────
+ITERATION_LOCK="$(dirname "$PROJECT_ROOT")/content-iteration/logs/locks/iteration.lock"
+if [[ -f "$ITERATION_LOCK" ]]; then
+  ITER_PID="$(cat "$ITERATION_LOCK" 2>/dev/null || true)"
+  if [[ -n "$ITER_PID" ]] && kill -0 "$ITER_PID" 2>/dev/null; then
+    echo "Weekly iteration is running (PID $ITER_PID). Skipping engagement."
+    exit 0
+  fi
+fi
+
 # ── Resolve channel config ───────────────────────────────────────────────────
 CHANNELS_JSON="$CONTENT_AGENCY_DIR/state/channels.json"
 CHANNEL_CONFIG="$(python3 -c "
@@ -196,7 +206,7 @@ FETCH_RESULT="$(python3 "$CONTENT_AGENCY_DIR/scripts/bilibili/fetch-and-batch.py
   --calendar "$CALENDAR" \
   --channel-id "$CHANNEL" \
   --run-date "$RUN_DATE" \
-  --window-days 10 \
+  --window-days 7 \
   --budget "$REMAINING_BUDGET" \
   --batch-size 10 \
   --rpids-file "$RPIDS_FILE" \
@@ -261,41 +271,14 @@ CLAUDE_PID=$!
 ) &
 WATCHDOG_PID=$!
 
-# Stall detection (5 min no output = stalled)
-LOG_SIZE_AT_INIT=$(wc -c < "$LOG_FILE")
-(
-  LAST_SIZE=$LOG_SIZE_AT_INIT
-  SILENT_SINCE=$(date +%s)
-  while kill -0 "$CLAUDE_PID" 2>/dev/null; do
-    sleep 300
-    CURRENT_SIZE=$(wc -c < "$LOG_FILE" 2>/dev/null || echo "$LAST_SIZE")
-    NOW=$(date +%s)
-    if [[ "$CURRENT_SIZE" -gt "$LAST_SIZE" ]]; then
-      LAST_SIZE=$CURRENT_SIZE
-      SILENT_SINCE=$NOW
-    else
-      SILENT=$((NOW - SILENT_SINCE))
-      if [[ $SILENT -ge 600 ]]; then
-        echo "WARN: No log output for ${SILENT}s. Engagement stalled. Killing..."
-        kill "$CLAUDE_PID" 2>/dev/null
-        sleep 15
-        if kill -0 "$CLAUDE_PID" 2>/dev/null; then
-          kill -9 "$CLAUDE_PID" 2>/dev/null
-        fi
-        break
-      fi
-    fi
-  done
-) &
-STALL_PID=$!
+# No stall detection — claude -p produces no stdout while waiting for subagents,
+# causing false kills. The timeout watchdog (1 hour) is sufficient.
 
 CLAUDE_EXIT=0
 wait "$CLAUDE_PID" || CLAUDE_EXIT=$?
 
 kill "$WATCHDOG_PID" 2>/dev/null
 wait "$WATCHDOG_PID" 2>/dev/null || true
-kill "$STALL_PID" 2>/dev/null
-wait "$STALL_PID" 2>/dev/null || true
 
 if [[ $CLAUDE_EXIT -ne 0 ]]; then
   echo "ERROR: Claude coordinator failed (exit $CLAUDE_EXIT)."

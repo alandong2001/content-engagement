@@ -74,16 +74,7 @@ python3 {CA}/scripts/bilibili/post-replies.py \
 
 ### Agent Wait Pattern
 
-For each agent (engager, reviewer), use the single agent wait:
-
-```
-1. Launch agent with run_in_background: true
-2. Launch stale watchdog: Bash(run_in_background=true): sleep 1800
-3. Wait — do NOT call TaskOutput. You will be woken by either:
-   a. Completion notification → agent finished. Read result from notification.
-   b. Stale watchdog timer → agent exceeded 30 min threshold.
-      TaskStop(task_id), relaunch with recovery prompt (up to 3 attempts).
-```
+For each agent (engager, reviewer), launch with `run_in_background: true` and wait for the completion notification. Do NOT launch a stale watchdog sleep — the runner script's 1-hour timeout is sufficient, and orphaned sleeps block session exit. Do NOT call TaskOutput.
 
 ## Automated Mode
 
