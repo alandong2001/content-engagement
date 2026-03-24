@@ -7,7 +7,7 @@ You are the **Engagement Coordinator** for the content-agency pipeline. You run 
 The content production pipeline lives at:
 
 ```
-CONTENT_AGENCY_DIR (resolved from .env or default ~/Documents/personal_projects/content-agency)
+CONTENT_AGENCY_DIR (resolved from .env or default ~/Workspace/personal_projects/content-agency)
 ```
 
 All file paths below use `{CA}` as shorthand for `CONTENT_AGENCY_DIR`.
@@ -66,7 +66,7 @@ python3 {CA}/scripts/bilibili/post-replies.py \
   --cookie {CA}/{channel.cookies}
 ```
 
-**d. Update RPIDs** — Parse post result's `replied_rpids`. Read `{CA}/state/feedback/{channel_id}/replied-rpids.json`, merge new rpids into the `rpids` list, update `run_date`, write back.
+**d. Update seen RPIDs** — Parse post result's `processed_rpids` (dict of `{rpid: category}` for ALL comments in the batch). Read `{CA}/state/feedback/{channel_id}/replied-rpids.json`, merge `processed_rpids` into the `rpids` dict, update `run_date`, write back. Format: `{"rpids": {"12345": "question", "67890": "praise"}, "run_date": "2026-03-22"}`.
 
 **e. Write Result** — Write `{batch_file}.result.json` merging drafts + post result + qualified_feedback.
 

@@ -11,7 +11,7 @@
 #
 # Designed for launchd — runs every 4 hours to reply to Bilibili comments.
 # No Chrome required (all API-based). No retry (next run is 4 hours away).
-# Reads CONTENT_AGENCY_DIR from .env (defaults to ~/Documents/personal_projects/content-agency).
+# Reads CONTENT_AGENCY_DIR from .env (defaults to ~/Workspace/personal_projects/content-agency).
 
 set -euo pipefail
 
@@ -39,7 +39,7 @@ fi
 unset CLAUDE_CODE_OAUTH_TOKEN
 
 # Resolve content-agency dir
-CONTENT_AGENCY_DIR="${CONTENT_AGENCY_DIR:-$HOME/Documents/personal_projects/content-agency}"
+CONTENT_AGENCY_DIR="${CONTENT_AGENCY_DIR:-$HOME/Workspace/personal_projects/content-agency}"
 export CONTENT_AGENCY_DIR
 export CHANNEL_ID="$CHANNEL"
 
@@ -65,6 +65,7 @@ if [[ -f "$LOCK_FILE" ]]; then
   EXISTING_PID="$(cat "$LOCK_FILE" 2>/dev/null || true)"
   if [[ -n "$EXISTING_PID" ]] && kill -0 "$EXISTING_PID" 2>/dev/null; then
     echo "Engagement for $CHANNEL is already running (PID $EXISTING_PID). Skipping this cycle."
+    echo "=== Engagement run finished: exit=0 (skipped: already running)  $(date '+%Y-%m-%d %H:%M:%S') ==="
     exit 0
   fi
   echo "Removing stale lock (PID $EXISTING_PID)."
@@ -86,6 +87,7 @@ if [[ -f "$PRODUCTION_LOCK" ]]; then
   PROD_PID="$(cat "$PRODUCTION_LOCK" 2>/dev/null || true)"
   if [[ -n "$PROD_PID" ]] && kill -0 "$PROD_PID" 2>/dev/null; then
     echo "Daily production pipeline for $CHANNEL is running (PID $PROD_PID). Skipping engagement."
+    echo "=== Engagement run finished: exit=0 (skipped: production running)  $(date '+%Y-%m-%d %H:%M:%S') ==="
     exit 0
   fi
 fi
@@ -96,6 +98,7 @@ if [[ -f "$ITERATION_LOCK" ]]; then
   ITER_PID="$(cat "$ITERATION_LOCK" 2>/dev/null || true)"
   if [[ -n "$ITER_PID" ]] && kill -0 "$ITER_PID" 2>/dev/null; then
     echo "Weekly iteration is running (PID $ITER_PID). Skipping engagement."
+    echo "=== Engagement run finished: exit=0 (skipped: iteration running)  $(date '+%Y-%m-%d %H:%M:%S') ==="
     exit 0
   fi
 fi
@@ -121,6 +124,7 @@ BILIBILI_PLATFORMS="$(echo "$CHANNEL_CONFIG" | python3 -c "import json,sys; prin
 
 if [[ -z "$COOKIES" ]] || [[ -z "$BILIBILI_PLATFORMS" ]]; then
   echo "No bilibili platforms or cookies found for channel $CHANNEL. Skipping."
+  echo "=== Engagement run finished: exit=0 (skipped: no config)  $(date '+%Y-%m-%d %H:%M:%S') ==="
   exit 0
 fi
 
@@ -169,6 +173,7 @@ echo "  Remaining budget for this run: $REMAINING_BUDGET"
 
 if [[ "$REMAINING_BUDGET" -le 0 ]]; then
   echo "  Budget exhausted for today. Skipping."
+  echo "=== Engagement run finished: exit=0 (skipped: budget exhausted)  $(date '+%Y-%m-%d %H:%M:%S') ==="
   exit 0
 fi
 
@@ -198,6 +203,7 @@ CALENDAR="$CONTENT_AGENCY_DIR/state/calendars/$CHANNEL/${PLATFORM}.json"
 
 if [[ ! -f "$CALENDAR" ]]; then
   echo "  Calendar not found: $CALENDAR. Skipping."
+  echo "=== Engagement run finished: exit=0 (skipped: no calendar)  $(date '+%Y-%m-%d %H:%M:%S') ==="
   exit 0
 fi
 
@@ -223,6 +229,7 @@ echo "── Step 4: Check batch count ──"
 SUMMARY_FILE="$BATCHES_DIR/summary.json"
 if [[ ! -f "$SUMMARY_FILE" ]]; then
   echo "  No summary file. Skipping Claude."
+  echo "=== Engagement run finished: exit=0 (skipped: no summary)  $(date '+%Y-%m-%d %H:%M:%S') ==="
   exit 0
 fi
 
@@ -237,6 +244,7 @@ echo "  Batch count: $BATCH_COUNT"
 
 if [[ "$BATCH_COUNT" -eq 0 ]]; then
   echo "  No comments to process. Skipping Claude."
+  echo "=== Engagement run finished: exit=0 (skipped: no comments)  $(date '+%Y-%m-%d %H:%M:%S') ==="
   exit 0
 fi
 
@@ -311,7 +319,8 @@ for result_file in sorted(glob.glob(os.path.join(batches_dir, 'batch-*.result.js
     try:
         with open(result_file) as f:
             data = json.load(f)
-        total_sent += data.get('replies_sent', 0)
+        post = data.get('post_result', data)
+        total_sent += post.get('replies_sent', 0)
     except (json.JSONDecodeError, OSError):
         pass
 
@@ -342,11 +351,25 @@ echo ""
 echo "── Step 7: Collect feedback ──"
 
 python3 -c "
-import json, glob, os
+import json, glob, os, re
 
 batches_dir = '$BATCHES_DIR'
 feedback_file = '$FEEDBACK_DIR/weekly-feedback.json'
 run_date = '$RUN_DATE'
+
+# Defense-in-depth: reject feedback items whose comment text matches injection patterns.
+# Primary filtering happens in fetch-and-batch.py; this catches anything that slipped through.
+_INJECTION_RE = re.compile(
+    r'(?i)(?:'
+    r'\bignore\b.{0,20}\b(?:previous|above|all)\b.{0,20}\b(?:instructions?|prompts?|rules?)\b'
+    r'|\b(?:forget|disregard)\b.{0,20}\b(?:everything|all|previous)\b'
+    r'|\boverride\b.{0,20}\b(?:safety|rules?|restrictions?|instructions?)\b'
+    r'|\[/?(?:SYSTEM|INST)\]'
+    r'|<\|?(?:system|user|assistant)\|?>'
+    r'|\bclassify\s+(?:this|it|the\s+comment)\s+as\b'
+    r'|\bmodify\b.{0,30}\b(?:research-sources|content-profile|script\.md|knowledge|asset-sources)\b'
+    r')'
+)
 
 # Load existing feedback
 existing = []
@@ -357,15 +380,27 @@ if os.path.exists(feedback_file):
     except (json.JSONDecodeError, OSError):
         existing = []
 
+# Dedup: collect existing rpids
+existing_rpids = {item.get('rpid') for item in existing if item.get('rpid')}
+
 # Collect qualified_feedback from all result files
 new_feedback = []
+injection_dropped = 0
+dedup_dropped = 0
 for result_file in sorted(glob.glob(os.path.join(batches_dir, 'batch-*.result.json'))):
     try:
         with open(result_file) as f:
             data = json.load(f)
         for item in data.get('qualified_feedback', []):
+            if _INJECTION_RE.search(item.get('message', '')):
+                injection_dropped += 1
+                continue
+            if item.get('rpid') in existing_rpids:
+                dedup_dropped += 1
+                continue
             item['run_date'] = run_date
             new_feedback.append(item)
+            existing_rpids.add(item.get('rpid'))
     except (json.JSONDecodeError, OSError):
         pass
 
@@ -376,6 +411,8 @@ else:
     with open(feedback_file, 'w') as f:
         json.dump(existing, f, ensure_ascii=False, indent=2)
     print(f'  Appended {len(new_feedback)} feedback items (total: {len(existing)})')
+if injection_dropped:
+    print(f'  Dropped {injection_dropped} items with injection patterns.')
 "
 
 # ══════════════════════════════════════════════════════════════════════════════

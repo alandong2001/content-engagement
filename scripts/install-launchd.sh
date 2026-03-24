@@ -24,7 +24,7 @@ if [[ -f "$PROJECT_ROOT/.env" ]]; then
   set +a
 fi
 
-CONTENT_AGENCY_DIR="${CONTENT_AGENCY_DIR:-$HOME/Documents/personal_projects/content-agency}"
+CONTENT_AGENCY_DIR="${CONTENT_AGENCY_DIR:-$HOME/Workspace/personal_projects/content-agency}"
 CHANNELS_JSON="$CONTENT_AGENCY_DIR/state/channels.json"
 
 if [[ ! -f "$CHANNELS_JSON" ]]; then

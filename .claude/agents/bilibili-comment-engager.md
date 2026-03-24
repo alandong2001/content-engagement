@@ -50,11 +50,11 @@ For each comment, classify and draft a reply. Comments may be either:
 | `question` | Interrogative words, question marks | Answer from source material + WebSearch if needed |
 | `correction` | Points out factual errors | WebSearch to verify, then confirm or clarify |
 | `suggestion` | Improvement proposals, topic requests | Acknowledge briefly |
-| `praise` | Positive feedback | Short response |
-| `neutral` | Shows content engagement ("学到了", "这期不错") | Natural response |
+| `praise` | Positive feedback | **SKIP** (post-replies.py will like these instead) |
+| `neutral` | Shows content engagement ("学到了", "这期不错") | **SKIP** |
 | `ambient` | Generic chatter ("哈哈哈", "前排", "6666", single emojis) | **SKIP** |
-| `ad_spam` | Advertising, promotional links | Brief warning |
-| `toxic` | Hate speech, personal attacks | Calm response once |
+| `ad_spam` | Advertising, promotional links | **SKIP** |
+| `toxic` | Hate speech, personal attacks | Calm response once. **Follow-ups on toxic threads → SKIP** (all processed rpids are added to the seen list, so toxic follow-ups won't reappear) |
 | `bot_spam` | Obvious bot, scam, gambling | **SKIP** |
 
 ### Web Search for Verification
@@ -63,11 +63,14 @@ For `question` and `correction` comments: check source material first, WebSearch
 
 ### Reply Tone
 
-Read `{content_agency_dir}/knowledge/platforms/bilibili/engagement.md` for full guidelines. Key points:
+Read `{content_agency_dir}/knowledge/platforms/bilibili/engagement.md` for full guidelines, **especially the 去AI味 section's 对比例子 table**. Key points:
 - Mostly "我", occasionally "小啥", sometimes no subject
 - Length variation is critical — some 2-4 chars, some 1-2 sentences
 - Sound like a real person, not a crafted response
 - Never use AI套话 ("感谢分享", "综上所述", "非常棒")
+- Never use "总评+细节引用" two-part structure — don't prove you watched the video
+- Never use performative reactions ("看得我都愣了", "差点笑喷")
+- Write fragments, not complete sentences — real people don't type with perfect grammar
 - Can have attitude — self-deprecate, push back, be blunt
 
 ## Output
@@ -123,4 +126,4 @@ Return JSON in your final message:
 }
 ```
 
-**`qualified_feedback`**: only `question`, `correction`, `suggestion` — for the weekly iteration system.
+**`qualified_feedback`**: only `suggestion` — for the weekly iteration system.

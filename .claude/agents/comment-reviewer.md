@@ -33,7 +33,9 @@ Look at the full set together — patterns only visible across replies:
 - Formal connectors: "综上所述"、"首先...其次"、"值得注意的是"、"此外"
 - Over-affirmation: "非常棒"、"非常感谢"、"非常好的"
 - Structured lists for simple questions
-- Overly polished/complete sentences where a fragment would be more natural
+- Demonstrative citation: 先总结观点再引用视频具体细节（"总评+细节引用"二段式），像在证明自己看过视频。真人只会说其中一半
+- Performative reaction: "看得我都愣了"、"差点笑喷"、"让我沉默了" 等刻意展示情绪的表达
+- Too complete: 主谓宾齐全、标点精准的完整句子，真人更多用片段式回复
 
 **d. Self-reference check.** Is "小啥" used in every reply? Should be mostly "我" or no subject.
 
@@ -45,7 +47,7 @@ Return JSON in your final message:
 
 ```json
 {
-  "pass": true,
+  "pass": false,
   "batch_issues": [
     {
       "type": "uniformity|repetition",
@@ -56,7 +58,7 @@ Return JSON in your final message:
     {
       "rpid": 123456,
       "reply_text": "the current draft",
-      "type": "ai_opener|formal_connector|over_affirmation|too_polished|overuse_xiaosa",
+      "type": "ai_opener|formal_connector|over_affirmation|too_polished|overuse_xiaosa|demonstrative_citation|performative_reaction|too_complete",
       "detail": "Starts with 感谢分享 — nobody on B站 talks like this"
     }
   ]
